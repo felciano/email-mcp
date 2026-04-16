@@ -454,9 +454,37 @@ export class GmailAdapter implements EmailProvider {
       lines.push(`References: ${params.references.join(' ')}`);
     }
     lines.push('MIME-Version: 1.0');
-    lines.push('Content-Type: text/plain; charset=UTF-8');
-    lines.push('');
-    lines.push(params.body.text || params.body.html || '');
+
+    const hasText = !!params.body.text;
+    const hasHtml = !!params.body.html;
+
+    if (hasText && hasHtml) {
+      // Multipart/alternative: include both plain text and HTML parts
+      const boundary = `----=_Part_${Date.now()}_${Math.random().toString(36).slice(2)}`;
+      lines.push(`Content-Type: multipart/alternative; boundary="${boundary}"`);
+      lines.push('');
+      lines.push(`--${boundary}`);
+      lines.push('Content-Type: text/plain; charset=UTF-8');
+      lines.push('Content-Transfer-Encoding: 7bit');
+      lines.push('');
+      lines.push(params.body.text!);
+      lines.push(`--${boundary}`);
+      lines.push('Content-Type: text/html; charset=UTF-8');
+      lines.push('Content-Transfer-Encoding: 7bit');
+      lines.push('');
+      lines.push(params.body.html!);
+      lines.push(`--${boundary}--`);
+    } else if (hasHtml) {
+      // HTML only
+      lines.push('Content-Type: text/html; charset=UTF-8');
+      lines.push('');
+      lines.push(params.body.html!);
+    } else {
+      // Plain text (default)
+      lines.push('Content-Type: text/plain; charset=UTF-8');
+      lines.push('');
+      lines.push(params.body.text || '');
+    }
 
     return Buffer.from(lines.join('\r\n')).toString('base64url');
   }

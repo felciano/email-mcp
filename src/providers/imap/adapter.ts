@@ -508,9 +508,34 @@ export class ImapAdapter implements EmailProvider {
     if (params.inReplyTo) lines.push(`In-Reply-To: ${params.inReplyTo}`);
     if (params.references?.length) lines.push(`References: ${params.references.join(' ')}`);
     lines.push('MIME-Version: 1.0');
-    lines.push('Content-Type: text/plain; charset=utf-8');
-    lines.push('');
-    lines.push(params.body.text || '');
+
+    const hasText = !!params.body.text;
+    const hasHtml = !!params.body.html;
+
+    if (hasText && hasHtml) {
+      const boundary = `----=_Part_${Date.now()}_${Math.random().toString(36).slice(2)}`;
+      lines.push(`Content-Type: multipart/alternative; boundary="${boundary}"`);
+      lines.push('');
+      lines.push(`--${boundary}`);
+      lines.push('Content-Type: text/plain; charset=UTF-8');
+      lines.push('Content-Transfer-Encoding: 7bit');
+      lines.push('');
+      lines.push(params.body.text!);
+      lines.push(`--${boundary}`);
+      lines.push('Content-Type: text/html; charset=UTF-8');
+      lines.push('Content-Transfer-Encoding: 7bit');
+      lines.push('');
+      lines.push(params.body.html!);
+      lines.push(`--${boundary}--`);
+    } else if (hasHtml) {
+      lines.push('Content-Type: text/html; charset=UTF-8');
+      lines.push('');
+      lines.push(params.body.html!);
+    } else {
+      lines.push('Content-Type: text/plain; charset=UTF-8');
+      lines.push('');
+      lines.push(params.body.text || '');
+    }
 
     const rawMessage = lines.join('\r\n');
     const result = await this.client.append('Drafts', rawMessage, ['\\Draft', '\\Seen']);
